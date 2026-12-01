@@ -1,122 +1,159 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import 'data/favourites/shared_preferences_favourites_repository.dart';
+import 'data/routing/routing_graph_repository.dart';
+import 'domain/favourites/favourites.dart';
+import 'presentation/journey_planner/journey_planner_screen.dart';
+import 'presentation/settings/appearance_controller.dart';
+
 void main() {
-  runApp(const MyApp());
+  runApp(const TransitKlApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class TransitKlApp extends StatefulWidget {
+  const TransitKlApp({
+    super.key,
+    this.repository,
+    this.favouritesRepository,
+    this.appearanceStore,
+  });
 
-  // This widget is the root of your application.
+  final RoutingGraphRepository? repository;
+  final FavouritesRepository? favouritesRepository;
+  final AppearanceStore? appearanceStore;
+
+  @override
+  State<TransitKlApp> createState() => _TransitKlAppState();
+}
+
+class _TransitKlAppState extends State<TransitKlApp> {
+  late final _appearance = AppearanceController(
+    widget.appearanceStore ?? LocalAppearanceStore(),
+  );
+  late final _repository = widget.repository ?? AssetRoutingGraphRepository();
+  late final _favourites =
+      widget.favouritesRepository ?? SharedPreferencesFavouritesRepository();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_appearance.load());
+  }
+
+  @override
+  void dispose() {
+    _appearance.dispose();
+    super.dispose();
+  }
+
+  ThemeData _theme(Brightness brightness) => ThemeData(
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: const Color(0xFF006A60),
+      brightness: brightness,
+    ),
+    useMaterial3: true,
+  );
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+    return ListenableBuilder(
+      listenable: _appearance,
+      child: _TransitDataLoader(
+        repository: _repository,
+        favouritesRepository: _favourites,
+        appearance: _appearance,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      builder: (context, home) => MaterialApp(
+        title: 'TransitKL',
+        debugShowCheckedModeBanner: false,
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
+        themeMode: _appearance.mode,
+        home: home,
+      ),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
+class _TransitDataLoader extends StatefulWidget {
+  const _TransitDataLoader({
+    required this.repository,
+    required this.favouritesRepository,
+    required this.appearance,
+  });
 
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+  final RoutingGraphRepository repository;
+  final FavouritesRepository favouritesRepository;
+  final AppearanceController appearance;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<_TransitDataLoader> createState() => _TransitDataLoaderState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _TransitDataLoaderState extends State<_TransitDataLoader> {
+  late Future<TransitDataBundle> _loadFuture;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _loadFuture = widget.repository.load();
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return FutureBuilder<TransitDataBundle>(
+      future: _loadFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return JourneyPlannerScreen(
+            data: snapshot.requireData,
+            favouritesRepository: widget.favouritesRepository,
+            appearance: widget.appearance,
+          );
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('TransitKL')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 52,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Transit data could not be loaded.',
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'The bundled routing file may be missing or invalid.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => setState(() {
+                        _loadFuture = widget.repository.load();
+                      }),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+          );
+        }
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      },
     );
   }
 }
